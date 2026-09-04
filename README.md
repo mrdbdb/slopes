@@ -285,7 +285,12 @@ The pipeline is split into modules under `pipeline/`:
 | `pipeline/export.py` | UI JSON, GeoJSON map data, lift export, static chart |
 | `slopesdb_pipeline.py` | `RESORTS` config + `main()` entry point |
 
+The repository also contains `HouseCompare/`, an unrelated standalone SwiftUI iOS app for comparing houses by commute time. See `HouseCompare/README.md`.
+
 ## Change log
+
+### 2026-09-04
+- **Add `HouseCompare/`, a standalone SwiftUI iPhone app for comparing houses by commute.** Unrelated to the ski pipeline — it shares no code and can be lifted out into its own repository as-is. Enter two candidate house addresses and up to three destinations you drive to regularly; the app resolves each address with `MKLocalSearchCompleter`/`MKLocalSearch`, requests one traffic-aware `MKDirections` driving route per house/destination pair, and presents the results as a side-by-side table plus a map with color-coded route polylines. Each destination carries a round-trips-per-week weight, so the weekly driving total (`travel time x 2 x trips per week`, summed) picks a winner that reflects how often you actually make each trip. Departure time is selectable (leave now / weekday 8 AM / weekday 5:30 PM) since it drives the traffic estimate. Addresses and weights persist in `UserDefaults`; routes are recomputed on demand. Requires Xcode 16 and iOS 17; no API keys or third-party dependencies. See `HouseCompare/README.md`.
 
 ### 2026-04-12
 - **Add Heavenly and Tahoe Donner to the resort list.** Added `Heavenly` and `Tahoe Donner` to `RESORTS` in `slopesdb_pipeline.py` under the California region. Both are US resorts using USGS 3DEP 2m DEM. Heavenly sits on the CA–NV border above South Lake Tahoe (`osm_bbox="(38.86,-119.98,38.96,-119.87)"`). Tahoe Donner is a small resort near Truckee (`osm_bbox="(39.33,-120.26,39.37,-120.21)"`). To populate slope data, run `python3 slopesdb_pipeline.py --resort Heavenly` and `python3 slopesdb_pipeline.py --resort "Tahoe Donner"` — DEM and OSM downloads require network access.
