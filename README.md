@@ -180,6 +180,7 @@ Currently configured, grouped by region:
 - **California** — Palisades Tahoe, Northstar, Sugar Bowl, Heavenly, Tahoe Donner
 - **Canada** — Mount Norquay, Sunshine Village, Lake Louise, Whistler Blackcomb
 - **Colorado** (Epic) — Vail, Beaver Creek, Breckenridge, Keystone, Crested Butte
+- **Utah** — Park City, Deer Valley (configured; data not generated yet)
 - **Japan** — Niseko United, Hakuba Valley, Gala Yuzawa, Shiga Kogen
 - **Switzerland** — Laax
 
@@ -290,6 +291,12 @@ The pipeline is split into modules under `pipeline/`:
 ## Change log
 
 ### 2026-12-14
+- **Add Park City and Deer Valley (Utah).** Both use OSM auto-discovery (no bbox), so each resort's runs come from its own `landuse=winter_sports` boundary and the two neighbours don't pull in each other's runs. Park City resolves to way #918681867 ("Park City Mountain Resort"). Added `Utah` to `REGION_ORDER` in `ui/components/MapApp.tsx` and `ui/app/chart/page.tsx`. Data has not been generated yet: the public Overpass servers were down or unreachable from the cloud session where this was added. Run `python3 slopesdb_pipeline.py --resort "Park City"` and `--resort "Deer Valley"`.
+- **Pipeline robustness against flaky Overpass servers** (`pipeline/osm.py`):
+  - An empty run list is no longer cached; it raises instead, so one bad response can't be reused forever.
+  - A 200 response whose `remark` contains an error counts as a failure, not as "no data".
+  - When an area query fails or returns nothing (some servers have no area index), the pipeline fetches the resort boundary, queries runs by its bbox, and keeps runs with at least half their points inside the boundary.
+- **Keep other resorts' map bearings on single-resort runs.** `index.json` is rewritten for every resort on each run, with bearings taken from the local cache. On a fresh checkout without those caches, every other resort was reset to 180°. Step 8 in `slopesdb_pipeline.py` now falls back to the bearing already in `index.json`.
 - **Max slope setting.** Added a "Max" slider to the map page's settings (desktop header and mobile settings sheet). Runs whose top degree (`effectiveSteepest`, max across same-name segments) is above the limit are removed from the run list and faded on the map, the same way hidden tiers are; a pinned run that goes over the limit is unpinned. The top end of the slider (50) means no limit. Stored as `maxSlope` in the `ski-prefs` localStorage entry. Changes are in `ui/components/MapApp.tsx` (state, slider, list filter) and `ui/components/MapView.tsx` (new `maxSlope` prop and an `isHidden` helper that replaces the per-place tier checks).
 - **Show top degree in map run labels.** Run name labels on the map (shown at zoom ≥ 16, and on hover/pin) now read `Run Name 32°`, where the number is the rounded `effectiveSteepest` — the same value shown in the sidebar. When a run is split into several same-name segments, the label shows the max across all of them, not just the segment the label is placed on. Change is in `ui/components/MapView.tsx` (`makeRunLabelIcon`, `maxDegByName`).
 
