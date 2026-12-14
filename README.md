@@ -77,6 +77,7 @@ Open [http://localhost:3001](http://localhost:3001).
 **Map view features:**
 - Each run is color-coded by steepness tier (green/blue/black/double-black) per 30m segment
 - **Face / Line toggle** — switch between face steepness (terrain gradient underfoot) and line steepness (directional slope along the path)
+- **Run labels** — each run's name is followed by its top degree (e.g. `Gunbarrel 34°`)
 - **Traverse delta slider** — filter to show only runs where face steepness exceeds line steepness by at least N°; highlights runs that cross steep terrain diagonally
 
 ### 4. Validate against SteepSeeker
@@ -286,6 +287,9 @@ The pipeline is split into modules under `pipeline/`:
 | `slopesdb_pipeline.py` | `RESORTS` config + `main()` entry point |
 
 ## Change log
+
+### 2026-12-14
+- **Show top degree in map run labels.** Run name labels on the map (shown at zoom ≥ 16, and on hover/pin) now read `Run Name 32°`, where the number is the rounded `effectiveSteepest` — the same value shown in the sidebar. When a run is split into several same-name segments, the label shows the max across all of them, not just the segment the label is placed on. Change is in `ui/components/MapView.tsx` (`makeRunLabelIcon`, `maxDegByName`).
 
 ### 2026-04-12
 - **Add Heavenly and Tahoe Donner to the resort list.** Added `Heavenly` and `Tahoe Donner` to `RESORTS` in `slopesdb_pipeline.py` under the California region. Both are US resorts using USGS 3DEP 2m DEM. Heavenly sits on the CA–NV border above South Lake Tahoe (`osm_bbox="(38.86,-119.98,38.96,-119.87)"`). Tahoe Donner is a small resort near Truckee (`osm_bbox="(39.33,-120.26,39.37,-120.21)"`). To populate slope data, run `python3 slopesdb_pipeline.py --resort Heavenly` and `python3 slopesdb_pipeline.py --resort "Tahoe Donner"` — DEM and OSM downloads require network access.

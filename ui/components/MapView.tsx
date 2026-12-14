@@ -115,10 +115,11 @@ function makeLiftIcon(name: string, angle: number) {
   })
 }
 
-function makeRunLabelIcon(name: string, angle: number) {
+function makeRunLabelIcon(name: string, topDeg: number, angle: number) {
+  const deg = Math.round(topDeg)
   return L.divIcon({
     className: "",
-    html: `<div style="transform:translate(-50%,-50%) rotate(${angle}deg);white-space:nowrap;font-size:11px;font-weight:700;color:#1e293b;text-shadow:0 0 4px #fff,0 0 4px #fff,0 0 4px #fff,0 0 4px #fff;pointer-events:none;letter-spacing:0.02em">${name}</div>`,
+    html: `<div style="transform:translate(-50%,-50%) rotate(${angle}deg);white-space:nowrap;font-size:11px;font-weight:700;color:#1e293b;text-shadow:0 0 4px #fff,0 0 4px #fff,0 0 4px #fff,0 0 4px #fff;pointer-events:none;letter-spacing:0.02em">${name} <span style="font-weight:600;color:#475569">${deg}°</span></div>`,
     iconSize:   [0, 0],
     iconAnchor: [0, 0],
   })
@@ -165,7 +166,7 @@ function runAngleDeg(coords: [number, number][], mapBearing: number): number {
   return normalizeAngle(Math.atan2((lon2 - lon1) * cosLat, lat2 - lat1) * 180 / Math.PI - 90 + mapBearing)
 }
 
-function RunLabels({ runs, hovered, pinned, bearing, hiddenTiers }: { runs: RunGeo[]; hovered: string | null; pinned: string | null; bearing: number; hiddenTiers?: Set<string> }) {
+function RunLabels({ runs, hovered, pinned, bearing, hiddenTiers, maxDegByName }: { runs: RunGeo[]; hovered: string | null; pinned: string | null; bearing: number; hiddenTiers?: Set<string>; maxDegByName: Map<string, number> }) {
   const map = useMap()
   const [zoom, setZoom] = useState(map.getZoom())
   useMapEvents({ zoom: () => setZoom(map.getZoom()) })
@@ -182,7 +183,7 @@ function RunLabels({ runs, hovered, pinned, bearing, hiddenTiers }: { runs: RunG
           <Marker
             key={`all-label-${run.name}`}
             position={position}
-            icon={makeRunLabelIcon(run.name, angle)}
+            icon={makeRunLabelIcon(run.name, maxDegByName.get(run.name) ?? effectiveSteepest(run), angle)}
             interactive={false}
           />
         )
@@ -332,6 +333,11 @@ export default function MapView({ runs, lifts, hovered, pinned, onHover, onRunCl
       return map
     }, new Map<string, RunGeo>()).values()
   )
+  // Top degree per run name, across all same-name segments
+  const maxDegByName = runs.reduce((map, r) => {
+    map.set(r.name, Math.max(map.get(r.name) ?? 0, effectiveSteepest(r)))
+    return map
+  }, new Map<string, number>())
 
   return (
     <MapContainer
@@ -368,7 +374,7 @@ export default function MapView({ runs, lifts, hovered, pinned, onHover, onRunCl
       <LiftLabels lifts={lifts} bearing={bearing} />
 
       {/* Run labels for all runs — only when zoomed in enough */}
-      <RunLabels runs={labelRuns} hovered={hovered} pinned={pinned} bearing={bearing} hiddenTiers={hiddenTiers} />
+      <RunLabels runs={labelRuns} hovered={hovered} pinned={pinned} bearing={bearing} hiddenTiers={hiddenTiers} maxDegByName={maxDegByName} />
 
       {/* Area runs — rendered first so line runs appear on top */}
       {runs.filter(r => r.is_area).map((run, i) => {
@@ -504,7 +510,7 @@ export default function MapView({ runs, lifts, hovered, pinned, onHover, onRunCl
           <Marker
             key={`label-${run.name}`}
             position={run.is_area ? areaCentroid(run.coordinates) : runMid(run.coordinates)}
-            icon={makeRunLabelIcon(run.name, run.is_area ? 0 : runAngleDeg(run.coordinates, bearing))}
+            icon={makeRunLabelIcon(run.name, maxDegByName.get(run.name) ?? effectiveSteepest(run), run.is_area ? 0 : runAngleDeg(run.coordinates, bearing))}
             interactive={false}
           />
         ))
