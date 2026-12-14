@@ -220,6 +220,10 @@ def fetch_runs(resort: dict) -> list[dict]:
         return cached
 
     runs = _fetch_runs_fresh(resort)
+    if not runs:
+        # Don't cache an empty result: it is almost always a flaky mirror,
+        # and a cached [] would be reused on every later run.
+        raise RuntimeError(f"{resort_name}: OSM returned no named downhill runs")
     save_json_cache(resort_name, runs)
     return runs
 
@@ -263,9 +267,16 @@ def _fetch_runs_fresh(resort: dict) -> list[dict]:
                 return _runs_from_overpass_data(
                     _overpass_query(_piste_query_relation(info["id"]),
                                     label="piste relation"))
-            return _runs_from_overpass_data(
+            runs = _runs_from_overpass_data(
                 _overpass_query(_piste_query_area(info["area_id"]),
                                 label="piste area"))
+            if runs:
+                return runs
+            # Some Overpass mirrors have no (or a stale) area index and return
+            # an empty result for area(...) queries. Fall back to fetching the
+            # boundary itself, querying by its bbox, and clipping to it.
+            print("  Area query returned no runs — clipping a bbox query to the resort boundary")
+            return _runs_in_boundary(info)
         if bbox is None:
             raise RuntimeError(
                 f"{name}: OSM discovery found no match and no osm_bbox fallback. "
@@ -277,6 +288,72 @@ def _fetch_runs_fresh(resort: dict) -> list[dict]:
         raise ValueError(f"{name}: no osm_area, no discovery match, and no osm_bbox")
     return _runs_from_overpass_data(
         _overpass_query(_piste_query_bbox(bbox), label="piste bbox"))
+
+
+# ── Boundary clipping (fallback when area queries fail) ───────────────────────
+
+def _boundary_rings(info: dict) -> list[list[tuple[float, float]]]:
+    """Fetch the resort boundary's outer ring(s) as lists of (lat, lon)."""
+    etype = "relation" if info["area_id"] >= AREA_OFFSET_RELATION else "way"
+    data = _overpass_query(f"[out:json][timeout:60];{etype}({info['id']});out geom;",
+                           label="boundary", timeout_s=60)
+    rings = []
+    for e in data.get("elements", []):
+        if e["type"] == "way" and e.get("geometry"):
+            rings.append([(p["lat"], p["lon"]) for p in e["geometry"]])
+        elif e["type"] == "relation":
+            # Join outer member ways end to end into closed rings.
+            segs = [[(p["lat"], p["lon"]) for p in m["geometry"]]
+                    for m in e.get("members", [])
+                    if m.get("role") == "outer" and m.get("geometry")]
+            while segs:
+                ring = segs.pop(0)
+                grown = True
+                while grown and ring[0] != ring[-1]:
+                    grown = False
+                    for i, s in enumerate(segs):
+                        if s[0] == ring[-1]:
+                            ring += s[1:]
+                        elif s[-1] == ring[-1]:
+                            ring += s[::-1][1:]
+                        else:
+                            continue
+                        segs.pop(i)
+                        grown = True
+                        break
+                rings.append(ring)
+    return rings
+
+
+def _point_in_ring(lat: float, lon: float, ring: list[tuple[float, float]]) -> bool:
+    inside = False
+    j = len(ring) - 1
+    for i in range(len(ring)):
+        yi, xi = ring[i]
+        yj, xj = ring[j]
+        if (yi > lat) != (yj > lat) and lon < (xj - xi) * (lat - yi) / (yj - yi) + xi:
+            inside = not inside
+        j = i
+    return inside
+
+
+def _runs_in_boundary(info: dict, min_inside: float = 0.5) -> list[dict]:
+    """Bbox-query runs around the boundary, keeping those mostly inside it."""
+    rings = _boundary_rings(info)
+    if not rings:
+        raise RuntimeError(f"Could not fetch boundary geometry for {info['name']}")
+    lats = [p[0] for r in rings for p in r]
+    lons = [p[1] for r in rings for p in r]
+    bbox = f"({min(lats)},{min(lons)},{max(lats)},{max(lons)})"
+    candidates = _runs_from_overpass_data(
+        _overpass_query(_piste_query_bbox(bbox), label="piste bbox"))
+    kept = [
+        r for r in candidates
+        if sum(any(_point_in_ring(lat, lon, ring) for ring in rings)
+               for lat, lon in r["coords"]) >= min_inside * len(r["coords"])
+    ]
+    print(f"  Boundary clip: kept {len(kept)} of {len(candidates)} ways in bbox")
+    return kept
 
 
 # ── Geometry helpers ──────────────────────────────────────────────────────────
