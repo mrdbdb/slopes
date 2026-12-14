@@ -14,7 +14,7 @@ const MapView = dynamic(() => import("@/components/MapView"), { ssr: false })
 
 interface ResortMeta { name: string; slug: string; color: string; region?: string; default_bearing?: number }
 
-const REGION_ORDER = ["California", "Canada", "Colorado", "Japan", "Switzerland"]
+const REGION_ORDER = ["California", "Canada", "Colorado", "Utah", "Japan", "Switzerland"]
 
 // Max-slope slider range; the top end means "no limit"
 const MAX_SLOPE_MIN = 10

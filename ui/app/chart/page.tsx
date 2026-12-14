@@ -9,7 +9,7 @@ import RunRow from "@/components/RunRow"
 
 interface ResortMeta { name: string; slug: string; color: string; region?: string }
 
-const REGION_ORDER = ["California", "Canada", "Colorado", "Japan", "Switzerland"]
+const REGION_ORDER = ["California", "Canada", "Colorado", "Utah", "Japan", "Switzerland"]
 
 function groupByRegion(resorts: ResortMeta[]): [string, ResortMeta[]][] {
   const groups = new Map<string, ResortMeta[]>()

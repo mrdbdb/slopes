@@ -162,6 +162,12 @@ RESORTS = [
         "dem_resolution_m": 2,
     },
     {
+        "name":             "Park City",
+        "region":           "Utah",
+        "color":            "firebrick",
+        "dem_resolution_m": 2,
+    },
+    {
         "name":             "Laax",
         "region":           "Switzerland",
         "osm_bbox":         "(46.79,9.08,46.90,9.30)",
