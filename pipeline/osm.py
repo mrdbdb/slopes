@@ -267,15 +267,20 @@ def _fetch_runs_fresh(resort: dict) -> list[dict]:
                 return _runs_from_overpass_data(
                     _overpass_query(_piste_query_relation(info["id"]),
                                     label="piste relation"))
-            runs = _runs_from_overpass_data(
-                _overpass_query(_piste_query_area(info["area_id"]),
-                                label="piste area"))
+            try:
+                runs = _runs_from_overpass_data(
+                    _overpass_query(_piste_query_area(info["area_id"]),
+                                    label="piste area", max_attempts=1))
+            except RuntimeError as e:
+                print(f"  Area query failed ({str(e)[:60]}…)")
+                runs = []
             if runs:
                 return runs
             # Some Overpass mirrors have no (or a stale) area index and return
-            # an empty result for area(...) queries. Fall back to fetching the
-            # boundary itself, querying by its bbox, and clipping to it.
-            print("  Area query returned no runs — clipping a bbox query to the resort boundary")
+            # an empty result for area(...) queries, and busy mirrors time out
+            # on them. Fall back to fetching the boundary itself, querying by
+            # its bbox (a lighter query), and clipping to it.
+            print("  Area query gave no runs — clipping a bbox query to the resort boundary")
             return _runs_in_boundary(info)
         if bbox is None:
             raise RuntimeError(
