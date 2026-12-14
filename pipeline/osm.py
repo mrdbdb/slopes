@@ -36,8 +36,14 @@ def _overpass_query(query: str, label: str = "overpass", timeout_s: int = 90,
                       end=" ", flush=True)
                 resp = requests.post(url, data={"data": query}, timeout=timeout_s)
                 resp.raise_for_status()
+                data = resp.json()
+                # Overloaded servers can answer 200 with an empty result and
+                # an error in "remark"; treat that as a failure, not "no data".
+                remark = data.get("remark") or ""
+                if "error" in remark.lower():
+                    raise RuntimeError(f"server remark: {remark}")
                 print("ok")
-                return resp.json()
+                return data
             except Exception as e:
                 msg = str(e).split("\n")[0][:80]
                 print(f"failed ({msg})")
