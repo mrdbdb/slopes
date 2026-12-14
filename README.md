@@ -78,6 +78,7 @@ Open [http://localhost:3001](http://localhost:3001).
 - Each run is color-coded by steepness tier (green/blue/black/double-black) per 30m segment
 - **Face / Line toggle** — switch between face steepness (terrain gradient underfoot) and line steepness (directional slope along the path)
 - **Run labels** — each run's name is followed by its top degree (e.g. `Gunbarrel 34°`)
+- **Max slope** (Settings) — slider from 10° to 49°; runs whose top degree is above the limit are hidden from the list and faded on the map. Slide to the far right for "Off". Saved in `localStorage`
 - **Traverse delta slider** — filter to show only runs where face steepness exceeds line steepness by at least N°; highlights runs that cross steep terrain diagonally
 
 ### 4. Validate against SteepSeeker
@@ -289,6 +290,7 @@ The pipeline is split into modules under `pipeline/`:
 ## Change log
 
 ### 2026-12-14
+- **Max slope setting.** Added a "Max" slider to the map page's settings (desktop header and mobile settings sheet). Runs whose top degree (`effectiveSteepest`, max across same-name segments) is above the limit are removed from the run list and faded on the map, the same way hidden tiers are; a pinned run that goes over the limit is unpinned. The top end of the slider (50) means no limit. Stored as `maxSlope` in the `ski-prefs` localStorage entry. Changes are in `ui/components/MapApp.tsx` (state, slider, list filter) and `ui/components/MapView.tsx` (new `maxSlope` prop and an `isHidden` helper that replaces the per-place tier checks).
 - **Show top degree in map run labels.** Run name labels on the map (shown at zoom ≥ 16, and on hover/pin) now read `Run Name 32°`, where the number is the rounded `effectiveSteepest` — the same value shown in the sidebar. When a run is split into several same-name segments, the label shows the max across all of them, not just the segment the label is placed on. Change is in `ui/components/MapView.tsx` (`makeRunLabelIcon`, `maxDegByName`).
 
 ### 2026-04-12

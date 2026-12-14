@@ -16,6 +16,10 @@ interface ResortMeta { name: string; slug: string; color: string; region?: strin
 
 const REGION_ORDER = ["California", "Canada", "Colorado", "Japan", "Switzerland"]
 
+// Max-slope slider range; the top end means "no limit"
+const MAX_SLOPE_MIN = 10
+const MAX_SLOPE_OFF = 50
+
 function groupByRegion(resorts: ResortMeta[]): [string, ResortMeta[]][] {
   const groups = new Map<string, ResortMeta[]>()
   for (const r of resorts) {
@@ -142,6 +146,7 @@ export default function MapApp() {
   const [pinnedRun, setPinnedRun]     = useState<string | null>(null)
   const [mounted, setMounted]         = useState(false)
   const [hiddenTiers, setHiddenTiers]         = useState<Set<string>>(new Set())
+  const [maxSlope, setMaxSlope]               = useState<number | null>(null) // null = no limit
   const [chartHoverCoord, setChartHoverCoord] = useState<[number, number, number] | null>(null) // [lon, lat, slope]
   const [useFace, setUseFace]                 = useState(true)
   const [mobilePanel, setMobilePanel] = useState<"list" | "filters" | "settings" | null>(null)
@@ -177,6 +182,7 @@ export default function MapApp() {
       if (typeof prefs.showLocation === "boolean") setShowLocation(prefs.showLocation)
       if (prefs.mapMode === "posted" || prefs.mapMode === "segmented") setMapMode(prefs.mapMode)
       if (typeof prefs.showPostedBg === "boolean") setShowPostedBg(prefs.showPostedBg)
+      if (typeof prefs.maxSlope === "number") setMaxSlope(prefs.maxSlope)
       const targetSlug = urlSlug || savedSlug || "northstar"
       const vp = prefs.viewports?.[targetSlug]
       if (vp?.center && vp?.zoom != null) setSavedViewport(vp)
@@ -232,9 +238,10 @@ export default function MapApp() {
         showLocation,
         mapMode,
         showPostedBg,
+        maxSlope,
       }))
     } catch {}
-  }, [hiddenTiers, useFace, bearing, showLocation, mapMode, showPostedBg, mounted, slug])
+  }, [hiddenTiers, useFace, bearing, showLocation, mapMode, showPostedBg, maxSlope, mounted, slug])
 
   function toggleTier(label: string) {
     setHiddenTiers(prev => {
@@ -304,8 +311,15 @@ export default function MapApp() {
     } catch {}
   }, [slug])
 
+  // Top degree per run name, across all same-name segments
+  const topDegByName = runs.reduce((map, r) => {
+    map.set(r.name, Math.max(map.get(r.name) ?? 0, effectiveSteepest(r)))
+    return map
+  }, new Map<string, number>())
+
   const pinnedRunData  = pinnedRun ? runs.find(r => r.name === pinnedRun) : undefined
-  const effectivePin   = pinnedRunData && hiddenTiers.has(postedTier(pinnedRunData).label) ? null : pinnedRun
+  const overMax = (r: RunGeo) => maxSlope != null && topDegByName.get(r.name)! > maxSlope
+  const effectivePin   = pinnedRunData && (hiddenTiers.has(postedTier(pinnedRunData).label) || overMax(pinnedRunData)) ? null : pinnedRun
 
   // Clear chart hover marker when pinned run changes
   useEffect(() => { setChartHoverCoord(null) }, [effectivePin])
@@ -323,7 +337,8 @@ export default function MapApp() {
     tier,
     runs: uniqueRuns.filter(r =>
       postedTier(r).label === tier.label &&
-      !hiddenTiers.has(tier.label)
+      !hiddenTiers.has(tier.label) &&
+      !overMax(r)
     ),
   })).filter(g => g.runs.length > 0)
 
@@ -457,6 +472,24 @@ export default function MapApp() {
           </button>
         ))}
       </div>
+      <label className="flex items-center gap-1 text-xs text-gray-500" title="Hide runs steeper than this">
+        <span className="whitespace-nowrap">Max</span>
+        <input
+          type="range"
+          min={MAX_SLOPE_MIN}
+          max={MAX_SLOPE_OFF}
+          step={1}
+          value={maxSlope ?? MAX_SLOPE_OFF}
+          onChange={e => {
+            const v = Number(e.target.value)
+            setMaxSlope(v >= MAX_SLOPE_OFF ? null : v)
+          }}
+          className="w-20 accent-gray-800"
+        />
+        <span className="w-7 tabular-nums font-medium" style={{ color: maxSlope != null ? "#1f2937" : "#aaa" }}>
+          {maxSlope != null ? `${maxSlope}°` : "Off"}
+        </span>
+      </label>
       <button
         onClick={() => { setShowLocation(p => !p); if (showLocation) setUserLocation(null) }}
         className={`p-1.5 rounded transition-colors ${showLocation ? "text-blue-500" : "text-gray-400 hover:text-gray-700"}`}
@@ -635,6 +668,7 @@ export default function MapApp() {
             onRunClick={handleRunClick}
             focusRun={effectivePin}
             hiddenTiers={hiddenTiers}
+            maxSlope={maxSlope}
             useFace={useFace}
             chartHoverCoord={chartHoverCoord}
             bearing={bearing}

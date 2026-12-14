@@ -43,6 +43,7 @@ interface Props {
   onRunClick: (name: string) => void
   focusRun: string | null
   hiddenTiers?: Set<string>
+  maxSlope?: number | null  // hide runs whose top degree exceeds this
   useFace?: boolean
   chartHoverCoord?: [number, number, number] | null  // [lon, lat, slope]
   bearing?: number
@@ -166,7 +167,7 @@ function runAngleDeg(coords: [number, number][], mapBearing: number): number {
   return normalizeAngle(Math.atan2((lon2 - lon1) * cosLat, lat2 - lat1) * 180 / Math.PI - 90 + mapBearing)
 }
 
-function RunLabels({ runs, hovered, pinned, bearing, hiddenTiers, maxDegByName }: { runs: RunGeo[]; hovered: string | null; pinned: string | null; bearing: number; hiddenTiers?: Set<string>; maxDegByName: Map<string, number> }) {
+function RunLabels({ runs, hovered, pinned, bearing, isHidden, maxDegByName }: { runs: RunGeo[]; hovered: string | null; pinned: string | null; bearing: number; isHidden: (run: RunGeo) => boolean; maxDegByName: Map<string, number> }) {
   const map = useMap()
   const [zoom, setZoom] = useState(map.getZoom())
   useMapEvents({ zoom: () => setZoom(map.getZoom()) })
@@ -176,7 +177,7 @@ function RunLabels({ runs, hovered, pinned, bearing, hiddenTiers, maxDegByName }
       {runs.map(run => {
         if (run.is_area) return null
         if (run.name === hovered || run.name === pinned) return null
-        if (hiddenTiers?.has(postedTier(run).label)) return null
+        if (isHidden(run)) return null
         const position = runMid(run.coordinates)
         const angle    = runAngleDeg(run.coordinates, bearing)
         return (
@@ -324,7 +325,7 @@ function LocationBoundsTracker({ userLocation, onLocationOffScreen }: { userLoca
 const DIM_COLOR = "#d1d5db"
 const PIN_COLOR = "#facc15"
 
-export default function MapView({ runs, lifts, hovered, pinned, onHover, onRunClick, focusRun, hiddenTiers, useFace = true, chartHoverCoord, bearing = 180, userLocation, mapMode = "segmented", showPostedBg = false, onLocationOffScreen, centerOnLocation, initialCenter, initialZoom, onViewportChange }: Props) {
+export default function MapView({ runs, lifts, hovered, pinned, onHover, onRunClick, focusRun, hiddenTiers, maxSlope = null, useFace = true, chartHoverCoord, bearing = 180, userLocation, mapMode = "segmented", showPostedBg = false, onLocationOffScreen, centerOnLocation, initialCenter, initialZoom, onViewportChange }: Props) {
   // Deduplicate by name for label placement (pick longest segment)
   const labelRuns = Array.from(
     runs.reduce((map, r) => {
@@ -338,6 +339,10 @@ export default function MapView({ runs, lifts, hovered, pinned, onHover, onRunCl
     map.set(r.name, Math.max(map.get(r.name) ?? 0, effectiveSteepest(r)))
     return map
   }, new Map<string, number>())
+  // A run is hidden if its tier is filtered out or its top degree exceeds the max-slope setting
+  const isHidden = (r: RunGeo) =>
+    (hiddenTiers?.has(postedTier(r).label) ?? false) ||
+    (maxSlope != null && (maxDegByName.get(r.name) ?? effectiveSteepest(r)) > maxSlope)
 
   return (
     <MapContainer
@@ -374,13 +379,13 @@ export default function MapView({ runs, lifts, hovered, pinned, onHover, onRunCl
       <LiftLabels lifts={lifts} bearing={bearing} />
 
       {/* Run labels for all runs — only when zoomed in enough */}
-      <RunLabels runs={labelRuns} hovered={hovered} pinned={pinned} bearing={bearing} hiddenTiers={hiddenTiers} maxDegByName={maxDegByName} />
+      <RunLabels runs={labelRuns} hovered={hovered} pinned={pinned} bearing={bearing} isHidden={isHidden} maxDegByName={maxDegByName} />
 
       {/* Area runs — rendered first so line runs appear on top */}
       {runs.filter(r => r.is_area).map((run, i) => {
         const isPinned  = pinned  === run.name
         const isHovered = hovered === run.name
-        const isDimmed  = hiddenTiers?.has(postedTier(run).label) ?? false
+        const isDimmed  = isHidden(run)
         const color = isDimmed ? DIM_COLOR : mapMode === "posted" ? osmDifficultyColor(run.osm_difficulty) : slopeColor(effectiveSteepest(run))
         const positions: [number, number][] = run.coordinates.map(([lon, lat]) => [lat, lon])
         return (
@@ -404,7 +409,7 @@ export default function MapView({ runs, lifts, hovered, pinned, onHover, onRunCl
       })}
 
       {/* Dimmed line runs — tier-hidden or delta-filtered, rendered before active */}
-      {runs.filter(r => !r.is_area && (hiddenTiers?.has(postedTier(r).label) ?? false)).map((run, di) => {
+      {runs.filter(r => !r.is_area && isHidden(r)).map((run, di) => {
         const positions: [number, number][] = run.coordinates.map(([lon, lat]) => [lat, lon])
         return (
           <Polyline
@@ -422,7 +427,7 @@ export default function MapView({ runs, lifts, hovered, pinned, onHover, onRunCl
 
       {/* Posted difficulty background — wider, lighter line behind segmented colors.
           Pinned run always gets a yellow highlight regardless of showPostedBg toggle. */}
-      {mapMode === "segmented" && runs.filter(r => !r.is_area && !(hiddenTiers?.has(postedTier(r).label) ?? false)).map((run, i) => {
+      {mapMode === "segmented" && runs.filter(r => !r.is_area && !isHidden(r)).map((run, i) => {
         const isPinned = pinned === run.name
         if (!isPinned && (!showPostedBg || !run.osm_difficulty)) return null
         const color = isPinned ? PIN_COLOR : osmDifficultyColor(run.osm_difficulty)
@@ -443,7 +448,7 @@ export default function MapView({ runs, lifts, hovered, pinned, onHover, onRunCl
       })}
 
       {/* Active line runs — rendered after dimmed so they appear on top */}
-      {runs.filter(r => !r.is_area && !(hiddenTiers?.has(postedTier(r).label) ?? false)).map(run => {
+      {runs.filter(r => !r.is_area && !isHidden(r)).map(run => {
         const isPinned  = pinned  === run.name
         const isHovered = hovered === run.name
         if (mapMode === "posted") {
@@ -490,7 +495,7 @@ export default function MapView({ runs, lifts, hovered, pinned, onHover, onRunCl
       })}
 
       {/* Wider transparent hit zones for easier tap on mobile */}
-      {runs.filter(r => !r.is_area && !(hiddenTiers?.has(postedTier(r).label) ?? false)).map((run, i) => (
+      {runs.filter(r => !r.is_area && !isHidden(r)).map((run, i) => (
         <Polyline
           key={`${run.name}-hit-${i}`}
           positions={run.coordinates.map(([lon, lat]) => [lat, lon] as [number, number])}
@@ -505,7 +510,7 @@ export default function MapView({ runs, lifts, hovered, pinned, onHover, onRunCl
 
       {/* Run name label for hovered or pinned run (not dimmed) */}
       {labelRuns
-        .filter(r => (r.name === hovered || r.name === pinned) && !(hiddenTiers?.has(postedTier(r).label)))
+        .filter(r => (r.name === hovered || r.name === pinned) && !isHidden(r))
         .map(run => (
           <Marker
             key={`label-${run.name}`}
