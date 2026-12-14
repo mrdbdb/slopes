@@ -15,6 +15,7 @@ Requirements:
     pip install requests numpy matplotlib rasterio
 """
 
+import json
 import os
 
 from pipeline.constants import SMOOTH_LEVELS, SMOOTH_POINTS, UI_DATA_DIR
@@ -380,10 +381,21 @@ def main():
             resort["default_bearing"] = bearing
             print(f"  Dominant run bearing: {bearing}°")
 
-    # 8. UI JSON — ensure every resort has a bearing before export
+    # 8. UI JSON — ensure every resort has a bearing before export. Fall back
+    #    to the bearing already in index.json so a single-resort run on a
+    #    machine without the other resorts' caches doesn't reset them to 180°.
+    existing_bearings = {}
+    try:
+        with open(os.path.join(UI_DATA_DIR, "index.json")) as f:
+            existing_bearings = {e["name"]: e["default_bearing"]
+                                 for e in json.load(f) if "default_bearing" in e}
+    except (OSError, ValueError, KeyError):
+        pass
     for r in RESORTS:
         if "default_bearing" not in r:
             b = load_bearing(r["name"])
+            if b is None:
+                b = existing_bearings.get(r["name"])
             if b is not None:
                 r["default_bearing"] = b
     export_for_ui(all_results_by_smooth, RESORTS)
