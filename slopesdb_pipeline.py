@@ -165,12 +165,15 @@ RESORTS = [
     {
         "name":             "Park City",
         "region":           "Utah",
+        # Only narrows the name lookup; runs still come from the resort boundary
+        "osm_search_bbox":  "(40.55,-111.70,40.80,-111.40)",
         "color":            "firebrick",
         "dem_resolution_m": 2,
     },
     {
         "name":             "Deer Valley",
         "region":           "Utah",
+        "osm_search_bbox":  "(40.55,-111.70,40.80,-111.40)",
         "color":            "olivedrab",
         "dem_resolution_m": 2,
     },

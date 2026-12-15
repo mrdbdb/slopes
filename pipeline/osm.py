@@ -116,7 +116,8 @@ def _runs_from_overpass_data(data: dict) -> list[dict]:
 
 # ── Resort area discovery ─────────────────────────────────────────────────────
 
-def resolve_resort_area(name: str, name_regex: str | None = None) -> dict | None:
+def resolve_resort_area(name: str, name_regex: str | None = None,
+                        search_bbox: str | None = None) -> dict | None:
     """Find the OSM element that represents this resort as a whole.
 
     Tries, in priority order:
@@ -135,13 +136,16 @@ def resolve_resort_area(name: str, name_regex: str | None = None) -> dict | None
     name match (useful for resorts with ambiguous or multi-word names).
     """
     regex = (name_regex or name).replace('"', '\\"')
+    # An optional "(s,w,n,e)" box turns a planet-wide name search into a
+    # cheap local one, which busy Overpass servers answer far more reliably.
+    bb = search_bbox or ""
     q = f"""
 [out:json][timeout:60];
 (
-  relation["site"="piste"]["name"~"{regex}",i];
-  relation["landuse"="winter_sports"]["name"~"{regex}",i];
-  way["landuse"="winter_sports"]["name"~"{regex}",i];
-  relation["leisure"="resort"]["sport"~"skiing|ski",i]["name"~"{regex}",i];
+  relation["site"="piste"]["name"~"{regex}",i]{bb};
+  relation["landuse"="winter_sports"]["name"~"{regex}",i]{bb};
+  way["landuse"="winter_sports"]["name"~"{regex}",i]{bb};
+  relation["leisure"="resort"]["sport"~"skiing|ski",i]["name"~"{regex}",i]{bb};
 );
 out tags;
 """
@@ -266,7 +270,8 @@ def _fetch_runs_fresh(resort: dict) -> list[dict]:
     bbox = resort.get("osm_bbox")
     should_discover = resort.get("osm_discover", bbox is None)
     if should_discover:
-        info = resolve_resort_area(name, resort.get("osm_name_regex"))
+        info = resolve_resort_area(name, resort.get("osm_name_regex"),
+                                   resort.get("osm_search_bbox"))
         if info:
             print(f"  Resolved OSM: {info['kind']} #{info['id']} ({info['name']})")
             if info["kind"] == "relation_site":
