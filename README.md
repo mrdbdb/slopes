@@ -93,15 +93,11 @@ Scrapes the SteepSeeker interactive map page for each resort (run data is embedd
 ### Refreshing data
 
 ```bash
-rm cache/Northstar.json cache/Northstar_profiles_s*.json
-rm ui/public/data/northstar_geo.json
-python3 slopesdb_pipeline.py
-
-rm -rf cache/ ui/public/data/*_geo.json
-python3 slopesdb_pipeline.py
+python3 slopesdb_pipeline.py --resort Northstar --refresh   # one resort
+python3 slopesdb_pipeline.py --refresh                      # every resort
 ```
 
-Note: geo JSON files (`*_geo.json`) are cached separately from profiles and must be deleted explicitly to regenerate map data.
+`--refresh` re-fetches OSM runs and lifts and rebuilds profiles and map data, overwriting the existing files in place (so a failed refresh leaves the old data intact). It keeps the cached DEM tile and map bearing. Without it, existing geo JSON (`*_geo.json`) and lift files are kept as they are.
 
 ---
 
@@ -180,7 +176,7 @@ Currently configured, grouped by region:
 - **California** — Palisades Tahoe, Northstar, Sugar Bowl, Heavenly, Tahoe Donner
 - **Canada** — Mount Norquay, Sunshine Village, Lake Louise, Whistler Blackcomb
 - **Colorado** (Epic) — Vail, Beaver Creek, Breckenridge, Keystone, Crested Butte
-- **Utah** — Park City, Deer Valley (configured; data not generated yet)
+- **Utah** — Park City, Deer Valley
 - **Japan** — Niseko United, Hakuba Valley, Gala Yuzawa, Shiga Kogen
 - **Switzerland** — Laax
 
@@ -291,7 +287,9 @@ The pipeline is split into modules under `pipeline/`:
 ## Change log
 
 ### 2026-12-14
-- **Add Park City and Deer Valley (Utah).** Both use OSM auto-discovery (no bbox), so each resort's runs come from its own `landuse=winter_sports` boundary and the two neighbours don't pull in each other's runs. Park City resolves to way #918681867 ("Park City Mountain Resort"). Added `Utah` to `REGION_ORDER` in `ui/components/MapApp.tsx` and `ui/app/chart/page.tsx`. Data has not been generated yet: the public Overpass servers were down or unreachable from the cloud session where this was added. Run `python3 slopesdb_pipeline.py --resort "Park City"` and `--resort "Deer Valley"`.
+- **Add Park City and Deer Valley (Utah).** Both use OSM auto-discovery (no bbox), so each resort's runs come from its own `landuse=winter_sports` boundary and the two neighbours don't pull in each other's runs. Park City resolves to way #918681867 ("Park City Mountain Resort", Park City and Canyons sides, 335 runs); Deer Valley to way #682241434 ("Deer Valley Resort", including the east expansion, 235 runs). Both set `osm_search_bbox` so the name lookup is a cheap local query. Added `Utah` to `REGION_ORDER` in `ui/components/MapApp.tsx` and `ui/app/chart/page.tsx`. Known gap: lifts are still fetched by bbox, so Park City's lift file includes a few Deer Valley lifts near the shared edge (e.g. Empire Express, Lady Morgan Express); this only affects map labels, not slope data.
+- **`--refresh` pipeline flag.** Re-fetches a resort's OSM data and overwrites its profiles, map and lift files in place, instead of the old "delete these files by hand" steps.
+- **`osm_search_bbox` resort option.** Limits the OSM name lookup to a local box. Without it the lookup searches the whole planet, which busy Overpass servers often time out on.
 - **Pipeline robustness against flaky Overpass servers** (`pipeline/osm.py`):
   - An empty run list is no longer cached; it raises instead, so one bad response can't be reused forever.
   - A 200 response whose `remark` contains an error counts as a failure, not as "no data".

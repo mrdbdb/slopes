@@ -12,8 +12,12 @@ def _cache_path(name: str, ext: str) -> str:
     return os.path.join(CACHE_DIR, f"{name.replace(' ', '_')}.{ext}")
 
 
+def osm_cache_path(name: str) -> str:
+    return _cache_path(name, "json")
+
+
 def load_json_cache(name: str) -> list | None:
-    path = _cache_path(name, "json")
+    path = osm_cache_path(name)
     if os.path.exists(path):
         with open(path) as f:
             return json.load(f)

@@ -19,7 +19,8 @@ import json
 import os
 
 from pipeline.constants import SMOOTH_LEVELS, SMOOTH_POINTS, UI_DATA_DIR
-from pipeline.cache import load_profiles, save_profiles, dem_path_for, load_bearing, save_bearing
+from pipeline.cache import (load_profiles, save_profiles, dem_path_for, load_bearing,
+                            save_bearing, osm_cache_path, profiles_cache_path)
 from pipeline.dem import (
     download_dem, download_dem_copernicus, download_dem_swisstopo, download_dem_gsi,
     compute_face_slope_raster, sample_face_slopes,
@@ -270,6 +271,9 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--resort", metavar="NAME",
                         help="Process only this resort (default: all)")
+    parser.add_argument("--refresh", action="store_true",
+                        help="Re-fetch OSM runs/lifts and rebuild profiles and map data, "
+                             "overwriting existing files (keeps the cached DEM and bearing)")
     args = parser.parse_args()
 
     if args.resort:
@@ -288,6 +292,15 @@ def main():
         name      = resort["name"]
         spacing_m = resort["dem_resolution_m"]
         print(f"\n▶ {name}")
+
+        if args.refresh:
+            # Drop cached OSM runs and profiles; map/lift files are overwritten
+            # below rather than deleted, so a failed refresh leaves them intact.
+            for path in [osm_cache_path(name)] + [profiles_cache_path(name, s)
+                                                  for s in SMOOTH_LEVELS]:
+                if os.path.exists(path):
+                    os.remove(path)
+            print("  Refresh: ignoring cached OSM runs, profiles, map and lift data")
 
         # 1. Runs from OSM. Fetched before the DEM so dem_bbox/osm_bbox can be
         #    auto-derived from the returned geometry when the resort config
@@ -350,7 +363,7 @@ def main():
         # 5. Geo JSON for map view
         geo_out = os.path.join(UI_DATA_DIR,
                                f"{name.lower().replace(' ', '_')}_geo.json")
-        if not os.path.exists(geo_out):
+        if args.refresh or not os.path.exists(geo_out):
             if raw_samples is None:
                 print("  Sampling DEM for geo export …", flush=True)
                 raw_samples = _sample_raw(runs, tif, spacing_m)
@@ -362,7 +375,7 @@ def main():
         # 6. Lift data
         lifts_out = os.path.join(UI_DATA_DIR,
                                  f"{name.lower().replace(' ', '_')}_lifts.json")
-        if not os.path.exists(lifts_out):
+        if args.refresh or not os.path.exists(lifts_out):
             print("  Fetching lift data from OSM …", flush=True)
             lifts = fetch_lifts(name, resort["osm_bbox"])
             print(f"  {len(lifts)} named lifts found")
