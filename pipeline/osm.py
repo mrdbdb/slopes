@@ -42,6 +42,8 @@ def _overpass_query(query: str, label: str = "overpass", timeout_s: int = 90,
                 remark = data.get("remark") or ""
                 if "error" in remark.lower():
                     raise RuntimeError(f"server remark: {remark}")
+                if "elements" not in data:
+                    raise RuntimeError("response has no 'elements'")
                 print("ok")
                 return data
             except Exception as e:
