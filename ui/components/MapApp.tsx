@@ -422,6 +422,7 @@ export default function MapApp() {
   )
 
   const settingsContent = (
+    <div className="flex flex-col gap-1.5">
     <div className="flex items-center gap-2">
       <div className="flex gap-0.5">
         {(["Posted", "Segmented"] as const).map(mode => {
@@ -472,24 +473,6 @@ export default function MapApp() {
           </button>
         ))}
       </div>
-      <label className="flex items-center gap-1 text-xs text-gray-500" title="Hide runs steeper than this">
-        <span className="whitespace-nowrap">Max</span>
-        <input
-          type="range"
-          min={MAX_SLOPE_MIN}
-          max={MAX_SLOPE_OFF}
-          step={1}
-          value={maxSlope ?? MAX_SLOPE_OFF}
-          onChange={e => {
-            const v = Number(e.target.value)
-            setMaxSlope(v >= MAX_SLOPE_OFF ? null : v)
-          }}
-          className="w-20 accent-gray-800"
-        />
-        <span className="w-7 tabular-nums font-medium" style={{ color: maxSlope != null ? "#1f2937" : "#aaa" }}>
-          {maxSlope != null ? `${maxSlope}°` : "Off"}
-        </span>
-      </label>
       <button
         onClick={() => { setShowLocation(p => !p); if (showLocation) setUserLocation(null) }}
         className={`p-1.5 rounded transition-colors ${showLocation ? "text-blue-500" : "text-gray-400 hover:text-gray-700"}`}
@@ -503,6 +486,25 @@ export default function MapApp() {
           <line x1="12" y1="8" x2="15" y2="8" />
         </svg>
       </button>
+    </div>
+    <label className="flex items-center gap-1 text-xs text-gray-500" title="Hide runs steeper than this">
+      <span className="whitespace-nowrap">Max slope</span>
+      <input
+        type="range"
+        min={MAX_SLOPE_MIN}
+        max={MAX_SLOPE_OFF}
+        step={1}
+        value={maxSlope ?? MAX_SLOPE_OFF}
+        onChange={e => {
+          const v = Number(e.target.value)
+          setMaxSlope(v >= MAX_SLOPE_OFF ? null : v)
+        }}
+        className="flex-1 min-w-24 accent-gray-800"
+      />
+      <span className="w-7 tabular-nums font-medium" style={{ color: maxSlope != null ? "#1f2937" : "#aaa" }}>
+        {maxSlope != null ? `${maxSlope}°` : "Off"}
+      </span>
+    </label>
     </div>
   )
 
