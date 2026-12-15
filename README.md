@@ -300,6 +300,7 @@ The pipeline is split into modules under `pipeline/`:
 
 ### 2026-12-15
 - **Max slope slider on its own row.** In `ui/components/MapApp.tsx`, the settings block is now two rows: Posted/Segmented, Rating, Face/Line and the location button on the first row, and the Max slope slider on a second, full-width row. This applies to both the desktop header and the mobile settings sheet.
+- **Fix mobile layout overflow.** On phones the header (logo, resort dropdown, icon buttons) was wider than the screen, so the whole page shifted sideways and the settings sheet was cut off. The resort dropdown now shrinks to fit (`min-w-0 flex-1` on mobile), the logo and icon buttons no longer shrink, and the settings buttons wrap onto a second line when they do not fit. The page root uses `h-dvh overflow-hidden` instead of `h-screen`, so bottom sheets line up with the visible screen on mobile browsers. Checked on iPhone 13 and iPhone SE widths.
 
 ### 2026-04-12
 - **Add Heavenly and Tahoe Donner to the resort list.** Added `Heavenly` and `Tahoe Donner` to `RESORTS` in `slopesdb_pipeline.py` under the California region. Both are US resorts using USGS 3DEP 2m DEM. Heavenly sits on the CA–NV border above South Lake Tahoe (`osm_bbox="(38.86,-119.98,38.96,-119.87)"`). Tahoe Donner is a small resort near Truckee (`osm_bbox="(39.33,-120.26,39.37,-120.21)"`). To populate slope data, run `python3 slopesdb_pipeline.py --resort Heavenly` and `python3 slopesdb_pipeline.py --resort "Tahoe Donner"` — DEM and OSM downloads require network access.

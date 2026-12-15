@@ -423,7 +423,7 @@ export default function MapApp() {
 
   const settingsContent = (
     <div className="flex flex-col gap-1.5">
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <div className="flex gap-0.5">
         {(["Posted", "Segmented"] as const).map(mode => {
           const val = mode.toLowerCase() as "posted" | "segmented"
@@ -509,15 +509,15 @@ export default function MapApp() {
   )
 
   return (
-    <div className="flex flex-col h-screen bg-white">
+    <div className="flex flex-col h-dvh overflow-hidden bg-white">
       {/* Header */}
       <header className="flex items-center gap-3 px-4 py-2 border-b border-gray-200 shrink-0 text-sm" style={{ paddingTop: "max(0.5rem, env(safe-area-inset-top))" }}>
-        <img src="/icon-192.png" alt="SlopesDB" className="h-7 w-7 rounded-lg" />
+        <img src="/icon-192.png" alt="SlopesDB" className="h-7 w-7 shrink-0 rounded-lg" />
 
         <select
           value={slug}
           onChange={e => router.push("/" + e.target.value)}
-          className="px-2 py-0.5 border border-gray-200 rounded text-sm font-bold text-gray-800 focus:outline-none focus:border-gray-400"
+          className="min-w-0 flex-1 md:flex-none px-2 py-0.5 border border-gray-200 rounded text-sm font-bold text-gray-800 focus:outline-none focus:border-gray-400"
         >
           {groupByRegion(resorts).map(([region, items]) => (
             <optgroup key={region} label={region}>
@@ -549,7 +549,7 @@ export default function MapApp() {
         </div>
 
         {/* Mobile: icon buttons */}
-        <div className="flex md:hidden ml-auto items-center gap-1">
+        <div className="flex md:hidden ml-auto shrink-0 items-center gap-1">
           <button
             onClick={() => setMobilePanel(p => p === "list" ? null : "list")}
             className={`p-1.5 rounded transition-colors ${mobilePanel === "list" ? "bg-gray-800 text-white" : "text-gray-500"}`}
